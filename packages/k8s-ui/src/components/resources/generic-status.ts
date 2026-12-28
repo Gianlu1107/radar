@@ -16,6 +16,7 @@ import { getKagentStatus, isKagentResource } from './resource-utils-kagent'
 import type { HealthLevel } from './resource-utils'
 import { isComposite, isCrossplanePaused, isExpectedCrossplanePauseCondition, isManagedResource } from './resource-utils-crossplane'
 import { getGatewayPolicyStatus } from './gateway-policy-status'
+import { getKargoStatus } from './resource-utils-kargo'
 
 /**
  * Derives a status for a resource with no dedicated renderer — a CRD Radar
@@ -57,8 +58,11 @@ const DEGRADED_PHASES = new Set([
   'Pending', 'Progressing', 'Unknown', 'Terminating', 'Waiting', 'Provisioning', 'Reconciling',
 ])
 const UNHEALTHY_PHASES = new Set([
-  'Failed', 'Error', 'CrashLoopBackOff', 'ImagePullBackOff', 'ErrImagePull', 'Lost', 'Rejected',
+  'Failed', 'Error', 'Errored', 'CrashLoopBackOff', 'ImagePullBackOff', 'ErrImagePull', 'Lost', 'Rejected',
 ])
+// A user or controller deliberately stopped the work. Not a failure, so never
+// red; the text still says what happened.
+const CANCELLED_PHASES = new Set(['Aborted'])
 
 /**
  * Condition types whose polarity is a convention rather than a guess, most
@@ -238,6 +242,8 @@ export function getGenericResourceStatus(resource: any): GenericStatus | null {
       : resource.kind === 'BackendTLSPolicy' ? getBackendTLSPolicyStatus(resource) : null
     if (native) return { text: native.text, tone: native.level, reason: native.reason }
   }
+  const kargo = getKargoStatus(resource)
+  if (kargo) return { text: kargo.text, tone: kargo.level }
   const status = resource?.status
   if (!status || typeof status !== 'object') return null
 
@@ -272,6 +278,7 @@ export function getGenericResourceStatus(resource: any): GenericStatus | null {
     }
     if (DEGRADED_PHASES.has(phase)) return { text: phase, tone: 'degraded', reason }
     if (UNHEALTHY_PHASES.has(phase)) return { text: phase, tone: 'unhealthy', reason }
+    if (CANCELLED_PHASES.has(phase)) return { text: phase, tone: 'neutral', reason }
     // An unrecognized phase does NOT short-circuit. Its health is unknown to
     // us, so a healthy condition or a failed replica count below is the
     // better answer; the phase text is kept as the last resort. Returning here
