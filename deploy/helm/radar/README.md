@@ -405,6 +405,7 @@ serves the Velero API separately from whether the install approves Velero grants
 |---|---|---|
 | Argo CD (`argocd`) | On | Refresh, sync and edit Argo CD Applications |
 | CloudNativePG (`cnpg`) | On for built-in Owners | Administer existing clusters, backups, schedules and poolers. Creating a cluster for a restore requires separate permission |
+| Kargo (`kargo`) | On for built-in Owners | Promote a waiting version to a Kargo stage. Kargo's own webhook still checks `promote` on the stage |
 | KEDA (`keda`) | On for built-in Owners | Pause, resume and edit ScaledObjects and ScaledJobs, and set the replicas of a paused ScaledObject |
 | Velero backups and schedules (`velero`) | On for cluster-wide built-in Owners | Start backups and manage schedules |
 | Velero backup data (`velero-download`) | Helm opt-in | Read logs and full backup archives, which can include Secrets |
@@ -420,8 +421,10 @@ Velero namespace. Bind the role to the users or identity provider groups who
 should be able to delete backups.
 If Access says the cluster does not accept a
 permission, check that chart-managed Owner RBAC and the matching collection
-(`rbac.crdGroups.argo`, `rbac.crdGroups.cloudnativePg`, `rbac.crdGroups.keda`
-or `rbac.crdGroups.velero`) are enabled. `rbac.crdGroups.all=true` also enables them.
+(`rbac.crdGroups.argo`, `rbac.crdGroups.cloudnativePg`, `rbac.crdGroups.kargo`,
+`rbac.crdGroups.keda` or `rbac.crdGroups.velero`) are enabled.
+`rbac.crdGroups.all=true` also enables them. An absent `rbac.crdGroups.kargo`
+counts as on.
 
 If Access can change a grant but cannot verify it on an older Radar version,
 update Radar. If the cluster already approves the grant and Kubernetes
@@ -430,14 +433,19 @@ You can also give people access directly through Kubernetes role bindings.
 Access switches apply only to the managed grants.
 
 **Check the scope.** Argo CD defaults on for chart-managed Owner roles,
-including custom roles. CloudNativePG and KEDA default on for the built-in
+including custom roles. CloudNativePG, Kargo and KEDA default on for the built-in
 `admin` and `cluster-admin` Owner roles. For a custom Owner role, approve them
-with `cloud.defaultRbac.integrationWrite.cnpg.owner=true` and
+with `cloud.defaultRbac.integrationWrite.cnpg.owner=true`,
+`cloud.defaultRbac.integrationWrite.kargo.owner=true` and
 `cloud.defaultRbac.integrationWrite.keda.owner=true`. `rbac.namespaces` limits
 the objects these grants can change. The grants apply to whole Kubernetes objects,
 including writes through the resource editor and direct MCP. Argo CD deploys
 with its controller’s credentials and can reach other namespaces or clusters. See
 [how Argo CD actions are authorized](../../../docs/gitops.md#how-radar-performs-argo-actions).
+The Kargo grant is `get` and `create` on Promotions and `get` and `promote` on
+Stages. A Promotion runs the stage's promotion steps with Kargo's credentials,
+which can push to Git and update Argo CD Applications in other namespaces.
+See [Kargo actions](../../../docs/kargo.md#actions).
 
 All managed Velero grants require leaving `rbac.namespaces` unset and using
 the built-in `admin` or `cluster-admin` Owner role. Velero can act across namespaces.

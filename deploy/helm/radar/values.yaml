@@ -831,6 +831,8 @@ cloud:
       # On when ownerClusterRole is admin or cluster-admin, off for any other
       # role. Set owner to true or false to decide it yourself.
       cnpg: {}
+      # Promote a waiting version to a Kargo stage.
+      kargo: {}
       keda: {}
       # Approving backup data gives Owners access to archives whenever Velero is on in Hub.
       velero-download:
