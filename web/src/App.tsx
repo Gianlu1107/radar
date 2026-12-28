@@ -1318,6 +1318,7 @@ function AppInner({ manageDocumentTitle = false, documentTitleSuffix, onClusterL
   // Traefik route facts scan every visible IngressRoute per request, so an open
   // drawer refreshes at most once per batch of this length.
   const traefikInvalidationRef = useRef<{ timer: number | null }>({ timer: null })
+  const kargoInvalidationPendingRef = useRef(false)
   const slowInvalidationRef = useRef<{
     updatedKinds: Set<string>    // update-only churn → throttled list + dashboard
     gitopsRowsChanged: boolean   // Argo/Flux row and source kinds → GitOps table rows
@@ -1372,6 +1373,7 @@ function AppInner({ manageDocumentTitle = false, documentTitleSuffix, onClusterL
     if (structural && (event.kind === 'Node' || event.group === 'resource.k8s.io')) {
       gpusDiscoveryInvalidationPendingRef.current = true
     }
+    if (event.group === 'kargo.akuity.io') kargoInvalidationPendingRef.current = true
 
     const fast = fastInvalidationRef.current
     fast.changedKinds.add(kind)
@@ -1438,6 +1440,10 @@ function AppInner({ manageDocumentTitle = false, documentTitleSuffix, onClusterL
           kagentInvalidationPendingRef.current = false
           queryClient.invalidateQueries({ queryKey: ['kagent', 'workspace'] })
           queryClient.invalidateQueries({ queryKey: ['substrate', getApiBase()], predicate: q => q.queryKey[3] === 'kagent-summary' })
+        }
+        if (kargoInvalidationPendingRef.current) {
+          kargoInvalidationPendingRef.current = false
+          queryClient.invalidateQueries({ queryKey: ['kargo'] })
         }
         if (gpusInvalidationPendingRef.current) {
           gpusInvalidationPendingRef.current = false
